@@ -69,4 +69,19 @@ class LocaleAndLimitsTest extends TestCase
 
         $this->post('/forgot-password', ['email' => 'nobody6@example.invalid'])->assertStatus(429);
     }
+
+    public function test_ipv6_addresses_of_one_network_share_a_limit()
+    {
+        $send = fn (string $ip) => $this->withServerVariables(['REMOTE_ADDR' => $ip])
+            ->post('/forgot-password', ['email' => 'nobody@example.invalid']);
+
+        for ($i = 1; $i <= 5; $i++) {
+            $send("2001:db8:1:2::{$i}")->assertStatus(302);
+            $send("198.51.100.{$i}")->assertStatus(302);
+        }
+
+        $send('2001:db8:1:2:ffff::6')->assertStatus(429);
+        $send('2001:db8:1:3::1')->assertStatus(302);
+        $send('198.51.100.6')->assertStatus(302);
+    }
 }

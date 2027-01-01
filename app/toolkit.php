@@ -1,5 +1,8 @@
 <?php
 
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\IpUtils;
+
 /**
  * Price in the current language's style, as Intl.NumberFormat writes it in details.js:
  * €1,234.56 in English, 1.234,56 € in German, 1 234,56 € in Slovak.
@@ -45,4 +48,13 @@ function localizedUrl(string $locale, ?string $url = null): string
     $prefix = $locale === config('app.fallback_locale') ? '' : '/'.$locale;
 
     return $root.($prefix !== '' && $path === '/' ? $prefix : $prefix.$path);
+}
+
+/**
+ * The visitor's address as a rate limit counts it. An IPv6 visitor usually controls a whole /64,
+ * so the network counts, not the address; IPv4 stays per address. The same rule as in docker/nginx.conf.
+ */
+function visitorNetwork(Request $request): string
+{
+    return IpUtils::anonymize((string) $request->ip(), 0, 8);
 }

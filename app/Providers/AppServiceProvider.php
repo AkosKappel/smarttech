@@ -57,24 +57,26 @@ class AppServiceProvider extends ServiceProvider
 
     private function configureRateLimiting(): void
     {
-        // Per visitor IP, which nginx takes from the Cloudflare Tunnel's X-Forwarded-For.
+        // Per visitor address, which nginx takes from the Cloudflare Tunnel's X-Forwarded-For.
         // Password guessing: login, password reset and confirmation, password change.
-        RateLimiter::for('login', fn (Request $request) => Limit::perMinute(10)->by($request->ip()));
+        RateLimiter::for('login', fn (Request $request) => Limit::perMinute(10)->by(visitorNetwork($request)));
 
         // Creating accounts and sending password-reset e-mails.
-        RateLimiter::for('signup', fn (Request $request) => Limit::perMinute(5)->by($request->ip()));
+        RateLimiter::for('signup', fn (Request $request) => Limit::perMinute(5)->by(visitorNetwork($request)));
 
         // Everything else that writes: cart, checkout, profile, language and demo notice.
-        RateLimiter::for('shop', fn (Request $request) => Limit::perMinute(30)->by($request->ip()));
+        RateLimiter::for('shop', fn (Request $request) => Limit::perMinute(30)->by(visitorNetwork($request)));
 
         // new demo admin accounts per visitor
-        RateLimiter::for('demo-admin', fn (Request $request) => Limit::perHour(5)->by($request->ip()));
+        RateLimiter::for('demo-admin', fn (Request $request) => Limit::perHour(5)->by(visitorNetwork($request)));
 
         // product saves by demo admins (uploads included); the real admin is not limited
         RateLimiter::for('demo-admin-writes', fn (Request $request) => $request->user()?->isDemoAdmin()
             ? Limit::perHour(20)->by('demo-admin:'.$request->user()->id)
             : Limit::none());
 
-        RateLimiter::for('api', fn (Request $request) => Limit::perMinute(60)->by($request->ip()));
+        RateLimiter::for('suggest', fn (Request $request) => Limit::perMinute(60)->by(visitorNetwork($request)));
+
+        RateLimiter::for('api', fn (Request $request) => Limit::perMinute(60)->by(visitorNetwork($request)));
     }
 }

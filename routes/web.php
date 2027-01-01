@@ -103,7 +103,7 @@ Route::post('/demo-admin', [DemoAdminController::class, 'store'])->middleware(['
 // Products
 Route::get('/smartphones', [SmartphoneController::class, 'index'])->name('smartphones');
 Route::get('/smartphones/brand/{brand}', [SmartphoneController::class, 'index'])->name('smartphones.brand');
-Route::get('/search/suggest', [SmartphoneController::class, 'suggest'])->middleware('throttle:60,1')->name('search.suggest');
+Route::get('/search/suggest', [SmartphoneController::class, 'suggest'])->middleware('throttle:suggest')->name('search.suggest');
 Route::get('/smartphones/{smartphone}/', [SmartphoneController::class, 'show'])->name('details');
 
 // Reviews, wishlist and comparison
