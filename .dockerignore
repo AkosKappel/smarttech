@@ -12,3 +12,6 @@ docs/superpowers
 .phpunit.cache
 public/uploads
 .worktrees
+# the tunnel token, and the cached configuration with the values from .env
+docker/cloudflared
+bootstrap/cache/*.php
