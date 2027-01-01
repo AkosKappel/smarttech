@@ -16,15 +16,17 @@ class Smartphone extends Model
         'operating_system', 'os_version', 'display_size', 'resolution', 'height', 'width', 'thickness'];
 
     /**
-     * Products made by demo admins stay out of the shop: only admins and demo admins see them.
+     * Products made by demo admins stay out of the shop: only admins and the demo admin who made them see them.
      */
     protected static function booted()
     {
         static::addGlobalScope('hideDemoProducts', function ($query) {
             $user = auth()->user();
-            if (! $user || ! ($user->isAdmin() || $user->isDemoAdmin())) {
-                $query->whereNull('smartphones.demo_owner_id');
+            if ($user?->isAdmin()) {
+                return;
             }
+            $query->where(fn ($query) => $query->whereNull('smartphones.demo_owner_id')
+                ->when($user?->isDemoAdmin(), fn ($query) => $query->orWhere('smartphones.demo_owner_id', $user->id)));
         });
 
         static::updated(fn (Smartphone $smartphone) => $smartphone->sendWishlistAlerts());

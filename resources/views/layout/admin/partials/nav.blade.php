@@ -3,7 +3,7 @@
     @if (auth()->user()->isDemoAdmin())
         <div class="rounded-lg bg-yellow-50 border border-yellow-200 p-4 text-sm text-yellow-900" role="note">
             <span class="font-semibold">{{ __('Demo admin.') }}</span>
-            {{ __('You can add products and edit or delete the ones you added. They are only visible to demo admins, never in the shop, and are deleted every night.') }}
+            {{ __('You can add products and edit or delete the ones you added. Only you and the shop\'s admin can see them, never the shop\'s visitors, and they are deleted every night.') }}
         </div>
     @endif
     @can('isAdmin')

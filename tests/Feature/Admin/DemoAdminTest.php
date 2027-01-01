@@ -72,4 +72,21 @@ class DemoAdminTest extends TestCase
         $this->put('/profile', ['email' => 'mine@example.com'])->assertForbidden();
         $this->put('/passwordChange', ['newPassword' => 'whatever123'])->assertForbidden();
     }
+
+    public function test_demo_admins_do_not_see_each_others_products()
+    {
+        $shopPhone = Smartphone::factory()->create(['name' => 'Shop Phone']);
+        $this->demoAdmin();
+        $this->post('/smartphones/add', $this->product(['name' => 'First Visitor Phone']));
+        $phone = Smartphone::firstWhere('name', 'First Visitor Phone');
+        auth()->logout();
+
+        $this->demoAdmin();
+        $this->get('/admin')->assertSee('Shop Phone')->assertDontSee('First Visitor Phone');
+        $this->get('/smartphones')->assertDontSee('First Visitor Phone');
+        $this->get(route('details', $phone))->assertNotFound();
+
+        $this->flushSession();
+        $this->actingAs(User::factory()->create(['role' => 'admin']))->get('/admin')->assertSee('First Visitor Phone');
+    }
 }
