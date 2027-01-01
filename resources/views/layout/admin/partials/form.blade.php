@@ -28,6 +28,10 @@
                     <label for="quantity" class="block text-sm font-medium text-gray-700 mb-1">{{ __('Stock quantity') }}</label>
                     <input type="number" id="quantity" name="quantity" value="{{ $value('quantity') }}" min="0" required
                            class="{{ $field }} @error('quantity') border-red-500 @else border-gray-300 @enderror"/>
+                    @if ($smartphone)
+                        {{-- the stock this form started from, to notice orders placed meanwhile --}}
+                        <input type="hidden" name="shown_quantity" value="{{ old('shown_quantity', $smartphone->quantity) }}"/>
+                    @endif
                     @error('quantity')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
                 </div>
             </div>

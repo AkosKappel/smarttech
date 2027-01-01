@@ -244,4 +244,37 @@ class AdminProductsTest extends TestCase
         $this->assertFileExists($path);
         $this->assertSame('image/webp', mime_content_type($path));
     }
+
+    public function test_saving_a_phone_keeps_stock_sold_since_the_form_was_opened()
+    {
+        $phone = Smartphone::factory()->create(['quantity' => 5]);
+        $this->actingAs($this->admin())->get(route('smartphones.edit', $phone))
+            ->assertSee('name="shown_quantity" value="5"', false);
+        $phone->decrement('quantity', 2);
+
+        $this->put(route('smartphones.update', $phone), $this->product(['price' => 555, 'quantity' => 5, 'shown_quantity' => 5]))
+            ->assertRedirect(route('admin'));
+
+        $this->assertDatabaseHas('smartphones', ['id' => $phone->id, 'price' => 555, 'quantity' => 3]);
+    }
+
+    public function test_a_new_stock_is_refused_once_when_the_stock_moved_meanwhile()
+    {
+        $phone = Smartphone::factory()->create(['name' => 'Before', 'quantity' => 3]);
+        $form = $this->product(['quantity' => 10, 'shown_quantity' => 5]);
+
+        $this->actingAs($this->admin())->from(route('smartphones.edit', $phone))
+            ->put(route('smartphones.update', $phone), $form)->assertSessionHasErrors('quantity');
+        $this->assertDatabaseHas('smartphones', ['id' => $phone->id, 'name' => 'Before', 'quantity' => 3]);
+
+        // the form comes back with what was typed and the current stock, and can be saved
+        $this->get(route('smartphones.edit', $phone))->assertSee('The stock changed to 3')
+            ->assertSee('name="quantity" value="10"', false)->assertSee('name="shown_quantity" value="3"', false);
+        $this->put(route('smartphones.update', $phone), ['shown_quantity' => 3] + $form)->assertSessionHasNoErrors();
+        $this->assertEquals(10, $phone->fresh()->quantity);
+
+        // sent twice: the stock is already what was asked for
+        $this->put(route('smartphones.update', $phone), ['shown_quantity' => 3] + $form)->assertSessionHasNoErrors();
+        $this->assertEquals(10, $phone->fresh()->quantity);
+    }
 }

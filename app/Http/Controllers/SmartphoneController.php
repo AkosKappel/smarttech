@@ -16,6 +16,8 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Redirector;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class SmartphoneController extends Controller
 {
@@ -208,6 +210,13 @@ class SmartphoneController extends Controller
     {
         $request->validate($this->rules($request));
 
+        // before the images, so a refused save leaves them alone too
+        DB::transaction(function () use ($request, $smartphone) {
+            // read again and locked: an order may have taken stock since the form was opened
+            $current = Smartphone::lockForUpdate()->findOrFail($smartphone->id);
+            $current->update(['quantity' => $this->newStock($request, $current->quantity)] + $this->attributes($request));
+        });
+
         // images ticked for removal; only this phone's own images can be removed
         foreach ($smartphone->images()->whereIn('id', (array) $request->input('remove_images', []))->get() as $image) {
             $image->deleteFile();
@@ -218,9 +227,28 @@ class SmartphoneController extends Controller
             Image::storeUpload($image, $smartphone);
         }
 
-        $smartphone->update($this->attributes($request));
+        return redirect()->route('admin')->with('success_message', __('Product :name was successfully updated!', ['name' => $request->name]));
+    }
 
-        return redirect()->route('admin')->with('success_message', __('Product :name was successfully updated!', ['name' => $smartphone->name]));
+    /**
+     * The stock to save: a number the admin did not touch keeps the current stock, and a changed one
+     * is refused when the stock moved since the form was opened.
+     */
+    private function newStock(Request $request, int $current): int
+    {
+        $entered = (int) $request->quantity;
+        $shown = (int) ($request->shown_quantity ?? $current);
+        if ($entered === $shown) {
+            return $current;
+        }
+        if ($current !== $shown && $current !== $entered) {
+            // the form comes back with the current stock, so saving it again goes through
+            $request->merge(['shown_quantity' => $current]);
+
+            throw ValidationException::withMessages(['quantity' => __('The stock changed to :count while you were editing. Check the quantity and save again.', ['count' => $current])]);
+        }
+
+        return $entered;
     }
 
     /**
@@ -310,6 +338,7 @@ class SmartphoneController extends Controller
             // the limits keep the largest possible order total within its decimal column
             'price' => 'required|numeric|min:0|max:100000',
             'quantity' => 'required|integer|min:0|max:10000',
+            'shown_quantity' => 'nullable|integer',
             'sale_price' => 'nullable|numeric|min:0|lt:price',
             'sale_starts_at' => 'nullable|date',
             'sale_ends_at' => $request->filled('sale_starts_at') ? 'nullable|date|after:sale_starts_at' : 'nullable|date',
