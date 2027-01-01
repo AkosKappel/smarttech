@@ -22,7 +22,7 @@
                                         id="name" 
                                         name="first_name"
                                         autocomplete="given-name"
-                                        value="{{ old('first_name', Auth::check() ? Auth::user()->first_name : Session::get('first_name')) }}"
+                                        value="{{ old('first_name', $contact['first_name'] ?? null) }}"
                                         class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-xs focus:outline-hidden focus:ring-indigo-500 focus:border-indigo-500 @error('first_name') border-red-500 @enderror"
                                     >
                                     @error('first_name')
@@ -38,7 +38,7 @@
                                         id="surname" 
                                         name="last_name"
                                         autocomplete="family-name"
-                                        value="{{ old('last_name', Auth::check() ? Auth::user()->last_name : Session::get('last_name')) }}"
+                                        value="{{ old('last_name', $contact['last_name'] ?? null) }}"
                                         class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-xs focus:outline-hidden focus:ring-indigo-500 focus:border-indigo-500 @error('last_name') border-red-500 @enderror"
                                     >
                                     @error('last_name')
@@ -57,7 +57,7 @@
                                         autocomplete="tel"
                                         pattern="\+?[0-9][0-9 \(\)\/.\-]{5,23}"
                                         title="{{ __('Enter a phone number with 7 to 15 digits, e.g. +421 900 123 456.') }}"
-                                        value="{{ old('phone_number', Auth::check() ? Auth::user()->phone_number : Session::get('phone_number')) }}"
+                                        value="{{ old('phone_number', $contact['phone_number'] ?? null) }}"
                                         class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-xs focus:outline-hidden focus:ring-indigo-500 focus:border-indigo-500 @error('phone_number') border-red-500 @enderror"
                                     >
                                     @error('phone_number')
@@ -73,7 +73,7 @@
                                         id="email" 
                                         name="email"
                                         autocomplete="email"
-                                        value="{{ old('email', Auth::check() ? Auth::user()->email : Session::get('email')) }}"
+                                        value="{{ old('email', $contact['email'] ?? null) }}"
                                         class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-xs focus:outline-hidden focus:ring-indigo-500 focus:border-indigo-500 @error('email') border-red-500 @enderror"
                                     >
                                     @error('email')
@@ -95,7 +95,7 @@
                                         id="street" 
                                         name="street"
                                         autocomplete="address-line1"
-                                        value="{{ old('street', Auth::check() ? Auth::user()->street : Session::get('street')) }}"
+                                        value="{{ old('street', $contact['street'] ?? null) }}"
                                         class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-xs focus:outline-hidden focus:ring-indigo-500 focus:border-indigo-500 @error('street') border-red-500 @enderror"
                                     >
                                     @error('street')
@@ -111,7 +111,7 @@
                                         id="streetNumber" 
                                         name="descriptive_number"
                                         autocomplete="address-line2"
-                                        value="{{ old('descriptive_number', Auth::check() ? Auth::user()->descriptive_number : Session::get('descriptive_number')) }}"
+                                        value="{{ old('descriptive_number', $contact['descriptive_number'] ?? null) }}"
                                         class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-xs focus:outline-hidden focus:ring-indigo-500 focus:border-indigo-500 @error('descriptive_number') border-red-500 @enderror"
                                     >
                                     @error('descriptive_number')
@@ -127,7 +127,7 @@
                                         id="city" 
                                         name="city"
                                         autocomplete="address-level2"
-                                        value="{{ old('city', Auth::check() ? Auth::user()->city : Session::get('city')) }}"
+                                        value="{{ old('city', $contact['city'] ?? null) }}"
                                         class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-xs focus:outline-hidden focus:ring-indigo-500 focus:border-indigo-500 @error('city') border-red-500 @enderror"
                                     >
                                     @error('city')
@@ -140,7 +140,7 @@
                                     <label for="country" class="block text-sm font-medium text-gray-700">{{ __('Country') }}</label>
                                     <div class="mt-1">
                                         <x-country-select id="country" name="country" autocomplete="country-name" required
-                                                          :value="old('country', Auth::check() ? Auth::user()->country : Session::get('country'))" :invalid="$errors->has('country')"/>
+                                                          :value="old('country', $contact['country'] ?? null)" :invalid="$errors->has('country')"/>
                                     </div>
                                     @error('country')
                                         <p class="mt-1 text-sm text-red-600">{{ $message }}</p>

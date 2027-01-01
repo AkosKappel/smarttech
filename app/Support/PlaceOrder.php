@@ -22,19 +22,19 @@ class PlaceOrder
 
     /**
      * @param  User|null  $customer  the signed-in customer, null for a guest
-     * @param  array  $guestDetails  a guest's address and e-mail
+     * @param  array  $contact  the name, address and e-mail for this order
      *
      * @throws OutOfStockException|TotalChangedException
      */
-    public function __invoke(?User $customer, array $guestDetails, string $delivery, string $payment): Order
+    public function __invoke(?User $customer, array $contact, string $delivery, string $payment): Order
     {
         $counts = $this->cart->content()->pluck('qty', 'id');
 
-        return DB::transaction(function () use ($customer, $guestDetails, $delivery, $payment, $counts) {
+        return DB::transaction(function () use ($customer, $contact, $delivery, $payment, $counts) {
             // lock the rows so two orders can't sell the same last piece
             $smartphones = Smartphone::whereKey($counts->keys())->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $total = $this->total($counts, $smartphones);
-            [$code, $discount] = $this->useDiscountCode($total, $customer, $guestDetails['email'] ?? null);
+            [$code, $discount] = $this->useDiscountCode($total, $customer, $contact['email'] ?? null);
 
             if (round($total - $discount, 2) !== $this->cart->shownTotal()) {
                 throw new TotalChangedException(__('The total of your cart has changed, because a price changed or your discount code no longer applies. Please check it before you confirm the order.'));
@@ -42,7 +42,7 @@ class PlaceOrder
 
             // every guest order gets its own record, also with an e-mail used before: nobody has
             // proven the address is theirs, so they must not see or change each other's details
-            $customer ??= User::create($guestDetails);
+            $customer ??= User::create($contact);
 
             $order = Order::create([
                 'subtotal' => $total,
@@ -52,7 +52,7 @@ class PlaceOrder
                 'delivery_method' => $delivery,
                 'payment_method' => $payment,
                 'user_id' => $customer->id,
-                ...$customer->only([...Address::FIELDS, 'email']),
+                ...$contact,
             ]);
 
             foreach ($counts as $id => $count) {

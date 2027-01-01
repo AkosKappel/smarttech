@@ -184,4 +184,22 @@ class CheckoutTest extends TestCase
         $this->assertSame('Prvá ulica', $first->user->street);
         $this->assertSame('Druhá ulica', $second->user->street);
     }
+
+    public function test_a_signed_in_customer_cannot_order_without_an_address()
+    {
+        $phone = Smartphone::factory()->create(['quantity' => 5]);
+        $customer = User::factory()->create(['street' => null, 'city' => null]);
+        $this->actingAs($customer)->post('/cart', ['id' => $phone->id, 'quantity' => 1]);
+        $this->get('/cart');
+        $this->post('/delivery', ['transport' => 'Courier Delivery']);
+
+        $this->post('/payment', ['payment' => 'Cash on Delivery'])
+            ->assertRedirect(route('address'))->assertSessionHasErrors(['street', 'city']);
+        $this->assertSame(0, Order::count());
+
+        $this->put('/address', $this->address())->assertRedirect(route('delivery'));
+        $this->post('/payment', ['payment' => 'Cash on Delivery'])->assertRedirect(route('order.complete'));
+        $this->assertSame('Hlavná', Order::sole()->street);
+        $this->assertSame('Hlavná', $customer->fresh()->street);
+    }
 }

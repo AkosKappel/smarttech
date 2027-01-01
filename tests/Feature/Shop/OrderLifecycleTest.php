@@ -155,7 +155,8 @@ class OrderLifecycleTest extends TestCase
 
     public function test_orders_keep_the_details_they_were_placed_with()
     {
-        $customer = User::factory()->create(['first_name' => 'Jana', 'last_name' => 'Nováková', 'street' => 'Hlavná', 'descriptive_number' => '12']);
+        $customer = User::factory()->create(['first_name' => 'Jana', 'last_name' => 'Nováková', 'street' => 'Hlavná', 'descriptive_number' => '12',
+            'phone_number' => '+421 900 123 456', 'city' => 'Bratislava', 'country' => 'Slovakia']);
         $this->actingAs($customer);
         $this->post('/cart', ['id' => Smartphone::factory()->create()->id, 'quantity' => 1]);
         $this->get('/cart');

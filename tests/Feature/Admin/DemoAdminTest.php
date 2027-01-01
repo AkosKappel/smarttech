@@ -89,4 +89,23 @@ class DemoAdminTest extends TestCase
         $this->flushSession();
         $this->actingAs(User::factory()->create(['role' => 'admin']))->get('/admin')->assertSee('First Visitor Phone');
     }
+
+    public function test_a_demo_admin_orders_without_changing_the_account()
+    {
+        $phone = Smartphone::factory()->create();
+        $user = $this->demoAdmin();
+        $address = ['first_name' => 'Jana', 'last_name' => 'Nováková', 'phone_number' => '+421 900 123 456', 'street' => 'Hlavná',
+            'descriptive_number' => '12', 'city' => 'Bratislava', 'country' => 'Slovakia', 'email' => 'jana@example.com'];
+
+        $this->post('/cart', ['id' => $phone->id, 'quantity' => 1]);
+        $this->get('/cart');
+        $this->get('/address')->assertSee($user->email);
+        $this->put('/address', $address)->assertRedirect(route('delivery'));
+        $this->get('/address')->assertSee('jana@example.com')->assertSee('Hlavná');
+        $this->post('/delivery', ['transport' => 'Courier Delivery']);
+        $this->post('/payment', ['payment' => 'Cash on Delivery'])->assertRedirect(route('order.complete'));
+
+        $this->assertDatabaseHas('orders', ['user_id' => $user->id] + $address);
+        $this->assertSame(['Demo', $user->email, null], array_values($user->fresh()->only('first_name', 'email', 'street')));
+    }
 }

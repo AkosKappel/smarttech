@@ -16,6 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Redirector;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
 class OrderController extends Controller
@@ -25,9 +26,9 @@ class OrderController extends Controller
      *
      * @return Application|Factory|View
      */
-    public function addressIndex()
+    public function addressIndex(Request $request)
     {
-        return view('layout/order/address');
+        return view('layout/order/address', ['contact' => $this->contact($request)]);
     }
 
     /**
@@ -72,13 +73,27 @@ class OrderController extends Controller
         ]);
 
         $details = $request->all([...Address::FIELDS, 'email']);
-        if (Auth::check()) {
+        if ($request->user() && ! $request->user()->isDemoAdmin()) {
             $request->user()->update($details);
         } else {
             $request->session()->put($details);
         }
 
         return redirect()->route('delivery');
+    }
+
+    /**
+     * Name, address and e-mail for the order: from the customer's account, or from the session for a
+     * guest. A demo admin's account can't be changed, so what they enter stays in the session too.
+     */
+    private function contact(Request $request): array
+    {
+        $fields = [...Address::FIELDS, 'email'];
+        $account = $request->user()?->only($fields) ?? [];
+
+        return $request->user() && ! $request->user()->isDemoAdmin()
+            ? $account
+            : [...$account, ...$request->session()->only($fields)];
     }
 
     /**
@@ -112,8 +127,11 @@ class OrderController extends Controller
 
             return redirect()->route('cart')->withErrors(['cart' => __('Your cart is empty.')]);
         }
-        if (! Auth::check() && ! $request->session()->has('email')) {
-            return redirect()->route('address');
+        // an account may have no address yet, or an incomplete one
+        $contact = $this->contact($request);
+        $address = Validator::make($contact, Address::rules(true) + ['email' => 'required'], Address::messages());
+        if ($address->fails()) {
+            return redirect()->route('address')->withErrors($address);
         }
         if (! $request->session()->has('delivery')) {
             return redirect()->route('delivery');
@@ -122,7 +140,7 @@ class OrderController extends Controller
         try {
             $order = $placeOrder(
                 $request->user(),
-                $request->session()->only([...Address::FIELDS, 'email']),
+                $contact,
                 $request->session()->get('delivery'),
                 $request->payment,
             );
