@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Image;
 use Database\Seeders\UserSeeder;
 use Illuminate\Console\Command;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
@@ -81,20 +82,31 @@ class DemoReset extends Command
      */
     /**
      * Write the page views of the last 90 days to a JSON-lines file; null when there are none.
+     * The file is deleted after the import, so one that is still there comes from a reset that
+     * failed after the tables were dropped: its views are kept and the newer ones added.
      */
     private function exportPageViews()
     {
-        if (! Schema::hasTable('page_views')) {
-            return null;
+        $file = storage_path('app/page-views-backup.jsonl');
+        if (Schema::hasTable('page_views')) {
+            // under another name until it is complete
+            $partial = $file.'.partial';
+            $since = now()->subDays(90);
+            if (File::exists($file)) {
+                File::copy($file, $partial);
+                $since = File::lines($file)->filter()->map(fn ($line) => json_decode($line)->created_at)->max() ?? $since;
+            } else {
+                File::put($partial, '');
+            }
+
+            $handle = fopen($partial, 'a');
+            DB::table('page_views')->where('created_at', '>', $since)->orderBy('id')
+                ->lazyById(1000)->each(fn ($row) => fwrite($handle, json_encode(Arr::except((array) $row, 'id'))."\n"));
+            fclose($handle);
+            File::move($partial, $file);
         }
 
-        $file = storage_path('app/page-views-backup.jsonl');
-        $handle = fopen($file, 'w');
-        DB::table('page_views')->where('created_at', '>=', now()->subDays(90))->orderBy('id')
-            ->lazyById(1000)->each(fn ($row) => fwrite($handle, json_encode((array) $row)."\n"));
-        fclose($handle);
-
-        return $file;
+        return File::exists($file) ? $file : null;
     }
 
     private function importPageViews(?string $file)
@@ -103,22 +115,9 @@ class DemoReset extends Command
             return;
         }
 
-        $chunk = [];
-        foreach (new \SplFileObject($file) as $line) {
-            if (trim($line) === '') {
-                continue;
-            }
-            $chunk[] = json_decode($line, true);
-            if (count($chunk) === 1000) {
-                DB::table('page_views')->insert($chunk);
-                $chunk = [];
-            }
-        }
-        if ($chunk) {
-            DB::table('page_views')->insert($chunk);
-        }
-        // the ids carried over; the sequence has to continue after them
-        DB::statement("select setval(pg_get_serial_sequence('page_views', 'id'), coalesce((select max(id) from page_views), 1))");
+        // all or nothing, so a failed import can be repeated from the file
+        DB::transaction(fn () => File::lines($file)->filter()->map(fn ($line) => json_decode($line, true))
+            ->chunk(1000)->each(fn ($rows) => DB::table('page_views')->insert($rows->values()->all())));
         File::delete($file);
     }
 
