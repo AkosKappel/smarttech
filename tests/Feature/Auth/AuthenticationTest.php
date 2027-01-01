@@ -59,4 +59,13 @@ class AuthenticationTest extends TestCase
 
         $this->assertGuest();
     }
+
+    public function test_a_failed_password_change_keeps_the_passwords_out_of_the_session()
+    {
+        $this->actingAs(User::factory()->create())
+            ->put('/passwordChange', ['oldPassword' => 'wrong-old-secret', 'newPassword' => 'brand-new-secret'])
+            ->assertSessionHasErrors('oldPassword');
+
+        $this->assertStringNotContainsString('secret', json_encode(session()->all()));
+    }
 }
